@@ -12,7 +12,7 @@ function save(key,value){try{localStorage.setItem("connect."+key,JSON.stringify(
 let likes=load("likes",[]),passes=load("passes",[]);
 function node(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}
 function button(text,fn,cls){const b=node("button",text,cls);b.addEventListener("click",fn);return b}
-function render(page){screen.replaceChildren();document.querySelectorAll("nav button").forEach(b=>{b.classList.toggle("active",b.dataset.page===page);b.setAttribute("aria-pressed",String(b.dataset.page===page))});
+function render(page){applyTheme();screen.replaceChildren();document.querySelectorAll("nav button").forEach(b=>{b.classList.toggle("active",b.dataset.page===page);b.setAttribute("aria-pressed",String(b.dataset.page===page))});
 if(page==="Discover"){renderDiscovery()}
 else if(page==="Likes"){screen.append(node("h2","Your likes"));const list=profiles.filter(p=>likes.includes(p.id));if(!list.length)screen.append(node("p","No likes yet."));list.forEach(p=>screen.append(node("div",p.name+", "+p.age,"item")))}
 else if(page==="Matches"){renderMatches()}
@@ -29,7 +29,7 @@ function choice(label,options,value){const l=node("label",label),i=document.crea
 const name=field("Display name","text",profile?.name||load("name",""));name.maxLength=60;
 const dob=field("Date of birth (18+)","date",profile?.dob);
 const city=field("City","text",profile?.city);city.maxLength=80;
-const gender=choice("Gender",["Prefer not to say","Woman","Man","Non-binary"],profile?.gender);
+const gender=choice("Gender",["Prefer not to say","Woman","Man","Non-binary"],profile?.gender);gender.addEventListener("change",()=>applyTheme(gender.value));
 const preference=choice("Interested in",["Everyone","Women","Men","Non-binary people"],profile?.preference);
 const intent=choice("Dating intention",["Getting to know people","Long-term relationship","Casual dating"],profile?.intent);
 const bio=field("About me","text",profile?.bio,false);bio.maxLength=300;
@@ -54,8 +54,8 @@ const apply=node("button","Apply filters","primary");apply.type="submit";form.ap
 const available=profiles.filter(p=>!likes.includes(p.id)&&!passes.includes(p.id)&&p.age>=f.min&&p.age<=f.max&&p.distance<=f.distance&&(f.gender==="Everyone"||p.gender===f.gender)&&(f.interest==="Any"||p.interests.includes(f.interest))&&(f.intent==="Any"||p.intent===f.intent)&&(!f.city||p.city.toLowerCase().includes(f.city.toLowerCase()))).sort((a,b)=>a.distance-b.distance);
 screen.append(node("p",available.length+" matching demo profiles"));
 const p=available[0];if(!p){screen.append(node("h2","No more matching profiles"),node("p","Try changing filters or resetting demo activity."),button("Undo last swipe",undoSwipe),button("Reset demo activity",()=>{likes=[];passes=[];save("likes",likes);save("passes",passes);save("matches",[]);save("history",[]);render("Discover")}));return}
-const card=node("article","","profile");card.append(node("div","♡","avatar"),node("h2",p.name+", "+p.age),node("p",p.city+" · "+p.distance+" km (demo)"),node("p",p.bio),node("p",p.intent));const tags=node("div","","tags");p.interests.forEach(v=>tags.append(node("span",v)));card.append(tags);
-const actions=node("div","","actions");actions.append(button("✕ Pass",()=>swipe(p,"pass",card)),button("★ Super Like",()=>swipe(p,"super",card)),button("♡ Like",()=>swipe(p,"like",card),"primary"));screen.append(card,actions,button("Undo last swipe",undoSwipe));let start=null;card.addEventListener("touchstart",e=>{start={x:e.changedTouches[0].clientX,y:e.changedTouches[0].clientY}},{passive:true});card.addEventListener("touchend",e=>{if(!start)return;const dx=e.changedTouches[0].clientX-start.x,dy=e.changedTouches[0].clientY-start.y;start=null;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.5)swipe(p,dx>0?"like":"pass",card)},{passive:true});
+const card=node("article","","profile");card.append(node("div","✧","avatar"),node("h2",p.name+", "+p.age),node("p",p.city+" · "+p.distance+" km (demo)"),node("p",p.bio),node("p",p.intent));const tags=node("div","","tags");p.interests.forEach(v=>tags.append(node("span",v)));card.append(tags);
+const actions=node("div","","actions");actions.append(button("↙ Pass",()=>swipe(p,"pass",card)),button("✦ Spark",()=>swipe(p,"super",card)),button("❋ Like",()=>swipe(p,"like",card),"primary"));screen.append(card,actions,button("Undo last swipe",undoSwipe));let start=null;card.addEventListener("touchstart",e=>{start={x:e.changedTouches[0].clientX,y:e.changedTouches[0].clientY}},{passive:true});card.addEventListener("touchend",e=>{if(!start)return;const dx=e.changedTouches[0].clientX-start.x,dy=e.changedTouches[0].clientY-start.y;start=null;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.5)swipe(p,dx>0?"like":"pass",card)},{passive:true});
 }
 const DAY=86400000;
 let busy=false;
@@ -63,4 +63,5 @@ function swipe(p,kind,card){if(busy)return;const history=load("history",[]),toda
 function undoSwipe(){if(busy)return;const h=load("history",[]),last=h.pop();if(!last){alert("No swipe to undo.");return}likes=likes.filter(id=>id!==last.id);passes=passes.filter(id=>id!==last.id);save("likes",likes);save("passes",passes);save("history",h);save("matches",load("matches",[]).filter(m=>m.id!==last.id));render("Discover")}
 let matchTimer;
 function renderMatches(){clearInterval(matchTimer);screen.append(node("h2","Your demo matches"));const matches=load("matches",[]);if(!matches.length)screen.append(node("p","No matches yet."));const clocks=[];for(const m of matches){const p=profiles.find(p=>p.id===m.id);if(!p)continue;const item=node("article","","item"),clock=node("p","");item.append(node("h3",p.name+", "+p.age),clock);const extend=button("Extend 24 hours",()=>{if(m.extended||m.expires<=Date.now())return;m.extended=true;m.expires+=DAY;save("matches",matches);render("Matches")});item.append(extend,button("Unmatch",()=>{if(confirm("Remove this demo match?")){save("matches",matches.filter(v=>v.id!==m.id));render("Matches")}}));clocks.push(()=>{const left=Math.max(0,m.expires-Date.now()),mins=Math.ceil(left/60000);clock.textContent=left?"Expires in "+Math.floor(mins/60)+"h "+mins%60+"m":"Expired";extend.disabled=m.extended||!left});screen.append(item)}function tick(){if(!screen.querySelector(".item")||!document.querySelector('nav button[data-page="Matches"].active')){clearInterval(matchTimer);return}clocks.forEach(fn=>fn())}tick();if(clocks.length)matchTimer=setInterval(tick,1000);screen.append(node("h3","Swipe history"));for(const h of load("history",[]).slice().reverse()){const p=profiles.find(p=>p.id===h.id);if(p)screen.append(node("div",p.name+" · "+h.kind,"item"))}}
+function applyTheme(gender){const p=load("profile",null);const g=gender??(load("active",false)?p?.gender:null);document.documentElement.dataset.theme=g==="Woman"?"pink":g==="Man"?"blue":"white"}
 render("Profile");
