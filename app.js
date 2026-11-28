@@ -1,5 +1,11 @@
 "use strict";
-const profiles=[{id:1,name:"Aarohi",age:25,city:"Pune",bio:"Coffee, books and weekend hikes."},{id:2,name:"Riya",age:27,city:"Mumbai",bio:"Music, travel and good conversations."},{id:3,name:"Meera",age:26,city:"Pune",bio:"Art, nature and discovering new places."}];
+const profiles=[
+{id:1,name:"Aarohi",age:25,city:"Pune",gender:"Women",distance:4,interests:["Books","Travel"],intent:"Long-term relationship",bio:"Coffee, books and weekend hikes."},
+{id:2,name:"Riya",age:27,city:"Mumbai",gender:"Women",distance:150,interests:["Music","Travel"],intent:"Getting to know people",bio:"Music, travel and good conversations."},
+{id:3,name:"Meera",age:26,city:"Pune",gender:"Women",distance:8,interests:["Art","Fitness"],intent:"Casual dating",bio:"Art, nature and discovering new places."},
+{id:4,name:"Arjun",age:29,city:"Pune",gender:"Men",distance:12,interests:["Fitness","Music"],intent:"Long-term relationship",bio:"Weekend runs and live music."},
+{id:5,name:"Kabir",age:24,city:"Pune",gender:"Men",distance:6,interests:["Books","Art"],intent:"Getting to know people",bio:"Sketching and reading."},
+{id:6,name:"Dev",age:28,city:"Pune",gender:"Non-binary people",distance:15,interests:["Travel","Art"],intent:"Long-term relationship",bio:"Exploring new places and ideas."}];
 const screen=document.querySelector("#screen");
 function load(key,fallback){try{return JSON.parse(localStorage.getItem("connect."+key))??fallback}catch{return fallback}}
 function save(key,value){try{localStorage.setItem("connect."+key,JSON.stringify(value))}catch{alert("Local storage unavailable.")}}
@@ -7,7 +13,7 @@ let likes=load("likes",[]),passes=load("passes",[]);
 function node(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}
 function button(text,fn,cls){const b=node("button",text,cls);b.addEventListener("click",fn);return b}
 function render(page){screen.replaceChildren();document.querySelectorAll("nav button").forEach(b=>{b.classList.toggle("active",b.dataset.page===page);b.setAttribute("aria-pressed",String(b.dataset.page===page))});
-if(page==="Discover"){const p=profiles.find(p=>!likes.includes(p.id)&&!passes.includes(p.id));if(!p){screen.append(node("h2","You're all caught up"),button("Reset demo",()=>{likes=[];passes=[];save("likes",likes);save("passes",passes);render(page)}));return}const card=node("article","","profile");card.append(node("div","♡","avatar"),node("h2",p.name+", "+p.age),node("p",p.city),node("p",p.bio));const actions=node("div","","actions");actions.append(button("✕ Pass",()=>{passes.push(p.id);save("passes",passes);render(page)}),button("♡ Like",()=>{likes.push(p.id);save("likes",likes);render(page)},"primary"));screen.append(card,actions)}
+if(page==="Discover"){renderDiscovery()}
 else if(page==="Likes"){screen.append(node("h2","Your likes"));const list=profiles.filter(p=>likes.includes(p.id));if(!list.length)screen.append(node("p","No likes yet."));list.forEach(p=>screen.append(node("div",p.name+", "+p.age,"item")))}
 else if(page==="Matches"||page==="Chat"){screen.append(node("h2",page),node("p","Real mutual matches and messaging require a backend. Coming in a later phase."))}
 else{renderAccount()}}
@@ -34,5 +40,20 @@ const consent=document.createElement("input");consent.type="checkbox";consent.re
 const submit=node("button",profile?"Save changes":"Create demo account","primary");submit.type="submit";form.append(submit);
 form.addEventListener("submit",e=>{e.preventDefault();if(reading)return;const now=new Date(),birth=new Date(dob.value+"T00:00:00");let age=now.getFullYear()-birth.getFullYear();if(now.getMonth()<birth.getMonth()||(now.getMonth()===birth.getMonth()&&now.getDate()<birth.getDate()))age--;if(!Number.isFinite(age)||age<18||age>120||!name.value.trim()||!city.value.trim()){alert("Enter valid details and an age of 18 or older.");return}save("profile",{name:name.value.trim(),dob:dob.value,city:city.value.trim(),gender:gender.value,preference:preference.value,intent:intent.value,bio:bio.value.trim(),photo});save("active",true);render("Discover")});screen.append(form);
 if(active)screen.append(button("Sign out of demo",()=>{save("active",false);render("Profile")}));
+}
+function renderDiscovery(){
+const account=load("profile",{} )||{};
+const defaults={min:18,max:80,distance:200,gender:account.preference||"Everyone",interest:"Any",intent:"Any",city:""};
+const f={...defaults,...load("filters",{})};
+screen.append(node("h2","Discover"),node("p","Fictional profiles • sample distances, not GPS."));
+const details=document.createElement("details");details.append(node("summary","Discovery filters"));const form=document.createElement("form");
+function control(label,key,options){const l=node("label",label);const i=document.createElement(options?"select":"input");if(options){for(const v of options){const o=node("option",v);o.value=v;i.append(o)}}else{i.type=key==="city"?"text":"number";if(key!=="city"){i.min=key==="distance"?1:18;i.max=key==="distance"?500:120;i.required=true}}i.value=f[key];l.append(i);form.append(l);return i}
+const min=control("Minimum age","min"),max=control("Maximum age","max"),dist=control("Maximum sample distance (km)","distance"),gender=control("Interested in","gender",["Everyone","Women","Men","Non-binary people"]),interest=control("Interest","interest",["Any","Books","Travel","Music","Art","Fitness"]),intent=control("Dating intention","intent",["Any","Long-term relationship","Getting to know people","Casual dating"]),city=control("City (optional)","city");
+const apply=node("button","Apply filters","primary");apply.type="submit";form.append(apply);form.addEventListener("submit",e=>{e.preventDefault();if(+min.value>+max.value){alert("Minimum age must not exceed maximum age.");return}save("filters",{min:+min.value,max:+max.value,distance:+dist.value,gender:gender.value,interest:interest.value,intent:intent.value,city:city.value.trim()});render("Discover")});const reset=button("Reset filters",()=>{localStorage.removeItem("connect.filters");render("Discover")});reset.type="button";form.append(reset);details.append(form);screen.append(details);
+const available=profiles.filter(p=>!likes.includes(p.id)&&!passes.includes(p.id)&&p.age>=f.min&&p.age<=f.max&&p.distance<=f.distance&&(f.gender==="Everyone"||p.gender===f.gender)&&(f.interest==="Any"||p.interests.includes(f.interest))&&(f.intent==="Any"||p.intent===f.intent)&&(!f.city||p.city.toLowerCase().includes(f.city.toLowerCase()))).sort((a,b)=>a.distance-b.distance);
+screen.append(node("p",available.length+" matching demo profiles"));
+const p=available[0];if(!p){screen.append(node("h2","No more matching profiles"),node("p","Try changing filters or resetting demo activity."),button("Reset demo activity",()=>{likes=[];passes=[];save("likes",likes);save("passes",passes);render("Discover")}));return}
+const card=node("article","","profile");card.append(node("div","♡","avatar"),node("h2",p.name+", "+p.age),node("p",p.city+" · "+p.distance+" km (demo)"),node("p",p.bio),node("p",p.intent));const tags=node("div","","tags");p.interests.forEach(v=>tags.append(node("span",v)));card.append(tags);
+const actions=node("div","","actions");actions.append(button("✕ Pass",()=>{passes.push(p.id);save("passes",passes);render("Discover")}),button("♡ Like",()=>{likes.push(p.id);save("likes",likes);render("Discover")},"primary"));screen.append(card,actions);
 }
 render("Profile");
